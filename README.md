@@ -38,7 +38,10 @@
 
 ## 界面预览 | Screenshots
 
-> 已通过微信真机视觉与功能验证。公开后可将脱敏真机截图放置于 `docs/screenshots/`（注意隐藏真实昵称、定位与测试号信息），在此展示「测验计时 / 包干模式 / 间歇模式」三模式预览图。
+| 测验计时（Swim Test Timer） | 包干模式（Send-Off Drill） | 间歇模式（Interval Training） |
+| :---: | :---: | :---: |
+| <img src="./docs/screenshots/test-timer.jpg" alt="测验计时模式界面" width="260" /> | <img src="./docs/screenshots/send-off.jpg" alt="包干模式界面" width="260" /> | <img src="./docs/screenshots/interval.jpg" alt="间歇模式界面" width="260" /> |
+| 语音/哨声发令 · 泳姿距离快选 · 离线成绩播报 | 多泳道错峰包干 · 组次与周期配置 · 矩阵导出 | 个人/单道/全场三休息模式 · 绿色核心间歇卡片 |
 
 ---
 
@@ -94,6 +97,7 @@ yiyongjun-training-assistant/
 │   ├── ISSUE_TEMPLATE/                     # Bug / 功能建议模板
 │   └── pull_request_template.md            # PR 核查模板
 ├── .githooks/                              # pre-commit（暂存区）与 pre-push（待推提交）脱敏防线
+├── docs/screenshots/                       # 三模式脱敏真机界面截图（不计入小程序分包体积）
 ├── scripts/check-oss-hygiene.cjs           # 零依赖 AppID / 隐私 / LICENSE / 音频 SHA-256 检查脚本
 ├── miniprogram/
 │   ├── app.js / app.json / app.wxss        # 开源独立版入口配置（无云开发依赖）
