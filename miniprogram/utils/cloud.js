@@ -15,6 +15,8 @@
  * 俱乐部/队伍权限边界、成绩参数合法性，并按 requestId 实现幂等防重提交。
  */
 
+const { RESULT_STROKES, DISTANCES, POOL_TYPES } = require('./constants')
+
 const DEMO_RESULTS_KEY = 'yyj:oss:demo-results:v1'
 const MAX_DEMO_RESULTS = 200
 const MAX_TIME_SECONDS = 86400
@@ -102,13 +104,19 @@ function isPlainRecordObject(value) {
 }
 
 function isValidTimeSeconds(value) {
-  const num = Number(value)
-  return Number.isFinite(num) && num > 0 && num <= MAX_TIME_SECONDS
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= MAX_TIME_SECONDS
 }
 
 function isValidDistance(value) {
-  const num = Number(value)
-  return Number.isSafeInteger(num) && num > 0 && num <= 100000
+  return typeof value === 'number' && Number.isSafeInteger(value) && DISTANCES.includes(value)
+}
+
+function isValidStroke(value) {
+  return typeof value === 'string' && RESULT_STROKES.includes(value.trim())
+}
+
+function isValidPoolType(value) {
+  return typeof value === 'string' && POOL_TYPES.includes(value.trim())
 }
 
 function normalizeStoredDemoRecord(row) {
@@ -117,30 +125,30 @@ function normalizeStoredDemoRecord(row) {
   const swimmerId = cleanText(row.swimmerId)
   const stroke = cleanText(row.stroke)
   const poolType = cleanText(row.poolType)
-  const distance = Number(row.distance)
-  const timeSeconds = Number(row.timeSeconds)
-  if (!id || !swimmerId || !stroke || !poolType) return null
-  if (!isValidDistance(distance) || !isValidTimeSeconds(timeSeconds)) return null
+  if (!id || !swimmerId || !isValidStroke(stroke) || !isValidPoolType(poolType)) return null
+  if (!isValidDistance(row.distance) || !isValidTimeSeconds(row.timeSeconds)) return null
 
   if (row.requestId !== undefined && typeof row.requestId !== 'string') return null
   if (row.clientRequestId !== undefined && typeof row.clientRequestId !== 'string') return null
   const requestId = extractRequestId(row)
   if (!requestId) return null
 
-  const resultDate = row.resultDate === undefined ? '' : cleanText(row.resultDate)
   if (row.resultDate !== undefined && typeof row.resultDate !== 'string') return null
+  const resultDate = row.resultDate === undefined ? '' : cleanText(row.resultDate)
+  if (row.isPersonalBest !== undefined && typeof row.isPersonalBest !== 'boolean') return null
+  if (row.savedAt !== undefined && (typeof row.savedAt !== 'number' || !Number.isFinite(row.savedAt))) return null
 
   return {
     _id: id,
     requestId,
     swimmerId,
     stroke,
-    distance,
+    distance: row.distance,
     poolType,
-    timeSeconds,
+    timeSeconds: row.timeSeconds,
     ...(resultDate ? { resultDate } : {}),
     isPersonalBest: row.isPersonalBest === true,
-    savedAt: Number.isFinite(Number(row.savedAt)) ? Number(row.savedAt) : 0
+    savedAt: row.savedAt !== undefined ? row.savedAt : 0
   }
 }
 
@@ -159,9 +167,9 @@ function sameSubmissionPayload(existing, incoming) {
   if (!existing || !incoming) return false
   if (existing.swimmerId !== incoming.swimmerId) return false
   if (existing.stroke !== incoming.stroke) return false
-  if (Number(existing.distance) !== Number(incoming.distance)) return false
+  if (existing.distance !== incoming.distance) return false
   if (existing.poolType !== incoming.poolType) return false
-  if (Math.round(Number(existing.timeSeconds) * 100) !== Math.round(Number(incoming.timeSeconds) * 100)) return false
+  if (Math.round(existing.timeSeconds * 100) !== Math.round(incoming.timeSeconds * 100)) return false
   const leftDate = cleanText(existing.resultDate)
   const rightDate = cleanText(incoming.resultDate)
   if (leftDate && rightDate && leftDate !== rightDate) return false
@@ -172,16 +180,14 @@ function isCloudAvailable() {
   return !!(typeof wx !== 'undefined' && wx.cloud && typeof wx.cloud.callFunction === 'function')
 }
 
-function hasHostStorageRead() {
-  return !!(typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function')
-}
-
-function hasHostStorageWrite() {
-  return !!(typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function')
-}
-
-function hasHostStorageRemove() {
-  return !!(typeof wx !== 'undefined' && typeof wx.removeStorageSync === 'function')
+// Unified storage backend selection: only use host storage when read/write/remove are all present.
+function hasCompleteHostStorage() {
+  return !!(
+    typeof wx !== 'undefined' &&
+    typeof wx.getStorageSync === 'function' &&
+    typeof wx.setStorageSync === 'function' &&
+    typeof wx.removeStorageSync === 'function'
+  )
 }
 
 function safeCallFunction(name, data = {}) {
@@ -228,7 +234,7 @@ function isSafeUserContextOptions(options = {}) {
 }
 
 function readDemoResultsState() {
-  if (!hasHostStorageRead()) {
+  if (!hasCompleteHostStorage()) {
     return {
       ok: true,
       source: 'memory',
@@ -287,7 +293,7 @@ function writeDemoResultsState(rows) {
     : normalized
   const trimmedCount = normalized.length - trimmed.length
 
-  if (!hasHostStorageWrite()) {
+  if (!hasCompleteHostStorage()) {
     memorySavedResults = trimmed.slice()
     return { ok: true, outcome: 'confirmed', source: 'memory', rows: trimmed.slice(), trimmedCount }
   }
@@ -306,31 +312,27 @@ function writeDemoResultsState(rows) {
     }
   }
 
-  // setStorageSync succeeded; readback failure means the persistence outcome is unconfirmed
-  // and must be retried with the original requestId rather than treated as a fresh record.
-  if (hasHostStorageRead()) {
-    try {
-      const readBack = wx.getStorageSync(DEMO_RESULTS_KEY)
-      const confirmed = readBack === serialized ||
-        (Array.isArray(readBack) && JSON.stringify(readBack) === serialized)
-      if (!confirmed) {
-        return {
-          ok: false,
-          outcome: 'unconfirmed',
-          source: 'storage',
-          code: 'RESULT_SAVE_RETRYABLE',
-          message: '入档结果未确认，可用原请求重试。'
-        }
-      }
-    } catch (err) {
+  try {
+    const readBack = wx.getStorageSync(DEMO_RESULTS_KEY)
+    const confirmed = readBack === serialized ||
+      (Array.isArray(readBack) && JSON.stringify(readBack) === serialized)
+    if (!confirmed) {
       return {
         ok: false,
         outcome: 'unconfirmed',
         source: 'storage',
         code: 'RESULT_SAVE_RETRYABLE',
-        message: '入档结果未确认，可用原请求重试。',
-        error: err
+        message: '入档结果未确认，可用原请求重试。'
       }
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      outcome: 'unconfirmed',
+      source: 'storage',
+      code: 'RESULT_SAVE_RETRYABLE',
+      message: '入档结果未确认，可用原请求重试。',
+      error: err
     }
   }
 
@@ -344,21 +346,19 @@ function listDemoSavedResults() {
 }
 
 function clearDemoSavedResults() {
-  if (!hasHostStorageRemove()) {
+  if (!hasCompleteHostStorage()) {
     memorySavedResults = []
     return { ok: true, source: 'memory' }
   }
   try {
     wx.removeStorageSync(DEMO_RESULTS_KEY)
-    if (hasHostStorageRead()) {
-      const remaining = wx.getStorageSync(DEMO_RESULTS_KEY)
-      if (remaining !== '' && remaining !== undefined && remaining !== null) {
-        return {
-          ok: false,
-          source: 'storage',
-          code: 'DEMO_STORAGE_CLEAR_UNCONFIRMED',
-          message: '本地演示存储清空未确认，请重试。'
-        }
+    const remaining = wx.getStorageSync(DEMO_RESULTS_KEY)
+    if (remaining !== '' && remaining !== undefined && remaining !== null) {
+      return {
+        ok: false,
+        source: 'storage',
+        code: 'DEMO_STORAGE_CLEAR_UNCONFIRMED',
+        message: '本地演示存储清空未确认，请重试。'
       }
     }
     memorySavedResults = []
@@ -386,16 +386,15 @@ function buildSwimmerPersonalBests(swimmerId, savedRows) {
   for (let i = 0; i < saved.length; i++) {
     const row = saved[i]
     if (!row || row.swimmerId !== swimmerId) continue
-    const sec = Number(row.timeSeconds)
-    if (!isValidTimeSeconds(sec)) continue
-    const key = `${row.stroke}|${Number(row.distance)}|${row.poolType}`
+    if (!isValidTimeSeconds(row.timeSeconds)) continue
+    const key = `${row.stroke}|${row.distance}|${row.poolType}`
     const prev = bestMap.get(key)
-    if (!prev || sec < prev.bestSeconds) {
+    if (!prev || row.timeSeconds < prev.bestSeconds) {
       bestMap.set(key, {
         stroke: row.stroke,
-        distance: Number(row.distance),
+        distance: row.distance,
         poolType: row.poolType,
-        bestSeconds: sec
+        bestSeconds: row.timeSeconds
       })
     }
   }
@@ -503,8 +502,6 @@ const defaultDemoAdapter = {
     }
     const team = DEMO_TEAMS.find(item => item._id === swimmer.teamId)
     const storageState = readDemoResultsState()
-    // When historical demo storage cannot be read safely, return personalBests: null so
-    // club-roster.predictPB pauses PB prediction (returns null) instead of guessing from partial data.
     const performance = storageState.ok
       ? { personalBests: buildSwimmerPersonalBests(swimmer._id, storageState.rows) }
       : { personalBests: null, storageDegraded: true, storageErrorCode: storageState.code }
@@ -545,10 +542,10 @@ const defaultDemoAdapter = {
 
     const stroke = cleanText(submission.stroke)
     const poolType = cleanText(submission.poolType)
-    const distance = Number(submission.distance)
-    const timeSeconds = Number(submission.timeSeconds ?? submission.resultSeconds)
+    const distance = submission.distance
+    const rawTime = submission.timeSeconds !== undefined ? submission.timeSeconds : submission.resultSeconds
     const resultDate = cleanText(submission.resultDate)
-    if (!stroke || !poolType || !isValidDistance(distance) || !isValidTimeSeconds(timeSeconds)) {
+    if (!isValidStroke(stroke) || !isValidPoolType(poolType) || !isValidDistance(distance) || !isValidTimeSeconds(rawTime)) {
       return {
         ok: true,
         result: {
@@ -579,7 +576,7 @@ const defaultDemoAdapter = {
       stroke,
       distance,
       poolType,
-      timeSeconds,
+      timeSeconds: rawTime,
       ...(resultDate ? { resultDate } : {})
     }
 
@@ -613,8 +610,8 @@ const defaultDemoAdapter = {
     }
 
     const prevBests = buildSwimmerPersonalBests(swimmerId, saved)
-    const matched = prevBests.find(item => item.stroke === stroke && Number(item.distance) === distance && item.poolType === poolType)
-    const isPersonalBest = !matched || timeSeconds < matched.bestSeconds
+    const matched = prevBests.find(item => item.stroke === stroke && item.distance === distance && item.poolType === poolType)
+    const isPersonalBest = !matched || rawTime < matched.bestSeconds
 
     const recordId = createDemoRecordId()
     saved.push({
@@ -624,7 +621,7 @@ const defaultDemoAdapter = {
       stroke,
       distance,
       poolType,
-      timeSeconds,
+      timeSeconds: rawTime,
       ...(resultDate ? { resultDate } : {}),
       isPersonalBest,
       savedAt: Date.now()

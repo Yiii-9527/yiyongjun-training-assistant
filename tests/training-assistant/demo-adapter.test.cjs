@@ -350,24 +350,77 @@ test('invalid JSON storage surfaces DEMO_STORAGE_READ_FAILED and recovers after 
   assert.equal(cloud.readDemoResultsState().ok, true)
 })
 
-test('invalid score payloads are rejected with TIME_SECONDS_INVALID', async t => {
+test('invalid score payloads (including boolean coercion like true) are rejected with TIME_SECONDS_INVALID', async t => {
   const env = installMockStorage()
   t.after(() => {
     env.restore()
     cloud.clearDemoSavedResults()
   })
 
-  const badTime = await cloud.callSaveResult({
+  for (const badPayload of [
+    { requestId: cloud.createResultRequestId(), swimmerId: 'demo_swimmer_01', stroke: '自由泳', distance: 50, poolType: '25m短池', timeSeconds: 0 },
+    { requestId: cloud.createResultRequestId(), swimmerId: 'demo_swimmer_01', stroke: '自由泳', distance: 50, poolType: '25m短池', timeSeconds: true },
+    { requestId: cloud.createResultRequestId(), swimmerId: 'demo_swimmer_01', stroke: '自由泳', distance: true, poolType: '25m短池', timeSeconds: 28.5 },
+    { requestId: cloud.createResultRequestId(), swimmerId: 'demo_swimmer_01', stroke: '未知泳姿', distance: 50, poolType: '25m短池', timeSeconds: 28.5 }
+  ]) {
+    const res = await cloud.callSaveResult(badPayload)
+    assert.equal(res.result.ok, false)
+    assert.equal(res.result.error.code, 'TIME_SECONDS_INVALID')
+  }
+  assert.equal(cloud.listDemoSavedResults().length, 0)
+})
+
+test('boolean timeSeconds stored in cache is rejected as DEMO_STORAGE_CORRUPTED and pauses PB prediction', async () => {
+  const raw = JSON.stringify([{
+    _id: 'r-bool',
+    requestId: 'req-bool-1',
+    swimmerId: 'demo_swimmer_01',
+    stroke: '自由泳',
+    distance: 50,
+    poolType: '25m短池',
+    timeSeconds: true,
+    isPersonalBest: true,
+    savedAt: 1767000000000
+  }])
+  const env = installMockStorage({ [cloud.DEMO_RESULTS_KEY]: raw })
+  try {
+    const state = cloud.readDemoResultsState()
+    assert.equal(state.ok, false)
+    assert.equal(state.code, 'DEMO_STORAGE_CORRUPTED')
+
+    const pb = await roster.predictPB('demo_swimmer_01', { stroke: '自由泳', distance: 50, poolType: '25m短池', timeSeconds: 28.1 }, () => true, cloud)
+    assert.equal(pb, null)
+  } finally {
+    env.restore()
+    cloud.clearDemoSavedResults()
+  }
+})
+
+test('partial wx storage API (getStorageSync without setStorageSync) degrades consistently to memory store', async t => {
+  const prevWx = global.wx
+  global.wx = {
+    getStorageSync() { return '' }
+  }
+  t.after(() => {
+    if (prevWx === undefined) delete global.wx
+    else global.wx = prevWx
+    cloud.clearDemoSavedResults()
+  })
+  cloud.clearDemoSavedResults()
+
+  const saveRes = await cloud.callSaveResult({
     requestId: cloud.createResultRequestId(),
     swimmerId: 'demo_swimmer_01',
     stroke: '自由泳',
     distance: 50,
     poolType: '25m短池',
-    timeSeconds: 0
+    timeSeconds: 28.6
   })
-  assert.equal(badTime.result.ok, false)
-  assert.equal(badTime.result.error.code, 'TIME_SECONDS_INVALID')
-  assert.equal(cloud.listDemoSavedResults().length, 0)
+  assert.equal(saveRes.result.ok, true)
+  const state = cloud.readDemoResultsState()
+  assert.equal(state.ok, true)
+  assert.equal(state.source, 'memory')
+  assert.equal(state.rows.length, 1)
 })
 
 test('clearDemoSavedResults and index page handle storage remove failure honestly', () => {
