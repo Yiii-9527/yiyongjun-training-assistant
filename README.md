@@ -1,8 +1,10 @@
-# 逸泳君 · 游泳训练助手 | YiYongJun Training Assistant
+# 逸泳君 · 游泳训练助手 | YiYongJun Swimming Training Assistant
 
-> 面向游泳教练、泳队与游泳爱好者的微信小程序「训练助手」开源核心模块（三模式合一：测验计时 / 包干模式 / 间歇模式）。
+**[简体中文](./README.md)** | [English](./README.en.md)
+
+> 面向游泳教练、泳队与游泳爱好者的微信小程序「游泳训练助手 / 泳池计时」开源核心模块（三模式合一：游泳测验计时 / 多道包干模式 / 间歇训练模式）。
 >
-> **Open-source Swimming Training Assistant module for WeChat Mini Program**, created by **Leo.Li李逸** and extracted from **逸泳君 (YiYongJun)** — featuring Swim Test Timing, Multi-Lane Send-Off Drills, and Interval Training with offline audio cues and zero-backend standalone demo mode.
+> **Open-source Swimming Training Assistant & Poolside Timer module for WeChat Mini Program**, created by **Leo.Li李逸** and extracted from **逸泳君 (YiYongJun)**.
 
 **作者 / Author：Leo.Li李逸**
 
@@ -121,6 +123,7 @@ yiyongjun-training-assistant/
 │       └── tests/                          # 测验计时、AAC 音频解码与冻结契约测试
 ├── tests/training-assistant/               # 包干、间歇、宿主、配置与适配器异常测试
 ├── LICENSE                                 # GNU AGPL-3.0-only 协议全文
+├── README.md / README.en.md                # 中英双语完整说明文档
 ├── NOTICE.md                               # 版权、音频 CC BY-SA 3.0 与许可声明
 ├── TRADEMARK.md                            # 品牌名称与代码/样式资产权利边界
 ├── CONTRIBUTING.md                         # 社区贡献与版权/商业授权规则
@@ -178,13 +181,6 @@ cloud.setBackendAdapter({
 
 ---
 
-## About (English Summary)
+## English Documentation
 
-**YiYongJun Training Assistant** (by **Leo.Li李逸**) is the open-source core module extracted from the **逸泳君 (YiYongJun)** WeChat Mini Program. It provides poolside timing workflows built for swimming coaches and teams:
-
-- **Swim Test Timer**: Voice/whistle starting sequence, offline Mandarin voice score announcement, multi-swimmer finish tracking, PB prediction, and CSV/text export.
-- **Multi-Lane Send-Off Drill**: Staggered starts per lane, per-lane send-off period overrides, automatic net time & overtime classification, and matrix + chronological CSV reporting.
-- **Interval Training**: Individual, per-lane sync, and all-lanes sync rest modes with crash-safe A/B slot local persistence.
-- **Standalone Demo Out of the Box**: Zero cloud setup required; ships with a local demo adapter (`miniprogram/utils/cloud.js`), hygiene checks (`npm run check:hygiene`), and a built-in Node.js test suite (`npm test`, with FFmpeg for full AAC integration tests).
-
-Licensed under **GNU AGPL-3.0-only**. Commercial use, modification, and distribution are permitted in compliance with AGPL-3.0-only (including Section 13 corresponding source obligations for modified network-interactive versions). For commercial dual-licensing inquiries, contact copyright holder **Leo.Li李逸**. See [LICENSE](./LICENSE), [NOTICE.md](./NOTICE.md), and [TRADEMARK.md](./TRADEMARK.md) for full details.
+For full English documentation, quick start, architecture, custom backend integration, and licensing details, see **[README.en.md](./README.en.md)**.
