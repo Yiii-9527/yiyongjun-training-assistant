@@ -2,7 +2,8 @@ const cloud = require('../../utils/cloud')
 
 Page({
   data: {
-    savedCount: 0
+    savedCount: 0,
+    storageError: ''
   },
 
   onShow() {
@@ -10,8 +11,15 @@ Page({
   },
 
   _refreshStats() {
-    const saved = cloud.listDemoSavedResults()
-    this.setData({ savedCount: saved.length })
+    const state = cloud.readDemoResultsState()
+    if (state.ok) {
+      this.setData({ savedCount: state.rows.length, storageError: '' })
+    } else {
+      this.setData({
+        savedCount: 0,
+        storageError: state.message || '本地演示存储状态异常'
+      })
+    }
   },
 
   onOpenAssistant() {
@@ -27,8 +35,15 @@ Page({
   },
 
   onResetDemoData() {
-    cloud.clearDemoSavedResults()
+    const res = cloud.clearDemoSavedResults()
     this._refreshStats()
-    wx.showToast({ title: '已清空演示成绩', icon: 'none' })
+    if (res && res.ok) {
+      wx.showToast({ title: '已清空演示成绩', icon: 'none' })
+    } else {
+      wx.showToast({
+        title: (res && res.message) || '清空失败，请重试',
+        icon: 'none'
+      })
+    }
   }
 })

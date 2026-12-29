@@ -111,6 +111,14 @@
   color: #0e7490;
 }
 
+.oss-error-text {
+  display: block;
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: #b91c1c;
+}
+
 .oss-ghost-btn {
   margin-top: 18rpx;
   height: 72rpx;

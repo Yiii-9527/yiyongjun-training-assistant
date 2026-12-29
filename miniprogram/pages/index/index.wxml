@@ -1,8 +1,8 @@
 <view class="oss-home">
   <view class="oss-hero">
-    <view class="oss-badge">开源单机演示版 · AGPL-3.0</view>
+    <view class="oss-badge">开源单机演示版 · AGPL-3.0-only</view>
     <text class="oss-title">逸泳君 · 训练助手</text>
-    <text class="oss-subtitle">YiYongJun Swimming Training Assistant</text>
+    <text class="oss-subtitle">YiYongJun Swimming Training Assistant · by Leo.Li李逸</text>
     <text class="oss-desc">
       面向游泳教练与泳队的池边计时工具模块：支持测验计时（语音发令 + 成绩播报）、多道包干错峰发令与间歇休息计时，纯前端离线可用。
     </text>
@@ -13,19 +13,20 @@
   <view class="oss-card">
     <text class="oss-card-title">内置演示环境</text>
     <text class="oss-card-text">
-      当前使用本地模拟适配器（miniprogram/utils/cloud.js），已预置 2 支示例队伍、10 名虚拟泳者及本地成绩入档存储，无需开通微信云开发即可完整体验。
+      当前使用本地模拟适配器（miniprogram/utils/cloud.js），已预置 2 支示例队伍、10 名虚拟泳者及本地成绩入档存储（上限 200 条），无需开通微信云开发即可完整体验。
     </text>
     <view class="oss-stat-row">
       <text class="oss-stat-label">本地演示已入档测验成绩</text>
       <text class="oss-stat-value">{{savedCount}} 条</text>
     </view>
-    <button wx:if="{{savedCount > 0}}" class="oss-ghost-btn" bindtap="onResetDemoData">清空本地演示入档成绩</button>
+    <text wx:if="{{storageError}}" class="oss-error-text">{{storageError}}</text>
+    <button wx:if="{{savedCount > 0 || storageError}}" class="oss-ghost-btn" bindtap="onResetDemoData">清空本地演示入档成绩</button>
   </view>
 
   <view class="oss-card">
     <text class="oss-card-title">开源协议与署名说明</text>
     <text class="oss-card-text">
-      代码遵循 GNU AGPL-3.0 协议，严禁闭源套壳与闭源商用；「逸泳君 / YiYongJun」名称与品牌标识保留所有权利；普通话成绩播报音频遵循 CC BY-SA 3.0（详见 audio/NOTICE.md）。
+      源代码遵循 GNU AGPL-3.0-only 许可（允许遵守条款下的学习、修改、分发与商业使用，分发或网络交互修改版须履行对应源码提供义务）；「逸泳君 / YiYongJun」品牌名称与官方标识详见 TRADEMARK.md；普通话成绩播报音频遵循 CC BY-SA 3.0（详见 audio/NOTICE.md）。
     </text>
   </view>
 </view>

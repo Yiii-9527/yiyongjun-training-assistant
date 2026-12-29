@@ -2,10 +2,13 @@
   "name": "yiyongjun-training-assistant",
   "version": "1.0.0",
   "private": true,
+  "author": "Leo.Li李逸",
   "description": "逸泳君 · 训练助手微信小程序开源模块（测验计时 / 包干模式 / 间歇模式）| YiYongJun Swimming Training Assistant for WeChat Mini Program",
   "license": "AGPL-3.0-only",
   "scripts": {
-    "test": "node --test miniprogram/training-assistant/tests/*.test.cjs tests/training-assistant/*.test.cjs"
+    "test": "node --test miniprogram/training-assistant/tests/*.test.cjs tests/training-assistant/*.test.cjs",
+    "check:hygiene": "node scripts/check-oss-hygiene.cjs",
+    "setup:hooks": "git config core.hooksPath .githooks"
   },
   "engines": {
     "node": ">=20.0.0"

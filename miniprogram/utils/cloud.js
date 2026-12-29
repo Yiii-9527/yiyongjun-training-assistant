@@ -1,5 +1,6 @@
 /**
  * 逸泳君 · 训练助手开源版 - 后端适配层与本地演示模式
+ * Author: Leo.Li李逸
  *
  * 支持三种接入方式（优先级从高到低）：
  * 1. 自定义后端适配器：调用 setBackendAdapter(customAdapter) 接入任意自有后端（REST / GraphQL / 自建服务）。
@@ -7,9 +8,13 @@
  *    自动使用内置本地模拟数据（2 支示例队伍、10 名虚拟泳者、本地测验成绩入档），零云开发依赖开箱即用。
  * 3. 微信云开发直连：在 app.js 中移除 enableDemoMode() 并完成 wx.cloud.init({ env }) 后，
  *    自动转发至同名云函数（getUserContext / listTeams / listSwimmers / getSwimmerDetail / saveResult）。
+ *
+ * 安全提醒：开源前端校验不可替代生产服务端鉴权。接入真实后端时，服务端必须独立校验用户身份、
+ * 俱乐部/队伍权限边界、成绩参数合法性，并按 clientRequestId 实现幂等防重提交。
  */
 
 const DEMO_RESULTS_KEY = 'yyj:oss:demo-results:v1'
+const MAX_DEMO_RESULTS = 200
 const DEMO_CLUB_ID = 'demo_club_001'
 const DEMO_USER_ID = 'demo_coach_001'
 const DEMO_MEMBER_ID = 'demo_member_001'
@@ -75,6 +80,18 @@ function isCloudAvailable() {
   return !!(typeof wx !== 'undefined' && wx.cloud && typeof wx.cloud.callFunction === 'function')
 }
 
+function hasHostStorageRead() {
+  return !!(typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function')
+}
+
+function hasHostStorageWrite() {
+  return !!(typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function')
+}
+
+function hasHostStorageRemove() {
+  return !!(typeof wx !== 'undefined' && typeof wx.removeStorageSync === 'function')
+}
+
 function safeCallFunction(name, data = {}) {
   return new Promise(resolve => {
     if (!isCloudAvailable()) {
@@ -118,49 +135,128 @@ function isSafeUserContextOptions(options = {}) {
   return !!options && (options.safe === true || options.forNextUi === true || options.mode === 'safe')
 }
 
-function readStoredDemoResults() {
+function readDemoResultsState() {
+  if (!hasHostStorageRead()) {
+    return {
+      ok: true,
+      source: 'memory',
+      rows: memorySavedResults.slice()
+    }
+  }
   try {
-    if (typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function') {
-      const raw = wx.getStorageSync(DEMO_RESULTS_KEY)
-      if (Array.isArray(raw)) return raw.slice()
-      if (typeof raw === 'string' && raw) {
-        const parsed = JSON.parse(raw)
-        if (Array.isArray(parsed)) return parsed
+    const raw = wx.getStorageSync(DEMO_RESULTS_KEY)
+    if (raw === '' || raw === undefined || raw === null) {
+      memorySavedResults = []
+      return { ok: true, source: 'storage', rows: [] }
+    }
+    if (Array.isArray(raw)) {
+      memorySavedResults = raw.slice()
+      return { ok: true, source: 'storage', rows: raw.slice() }
+    }
+    if (typeof raw === 'string') {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        memorySavedResults = parsed.slice()
+        return { ok: true, source: 'storage', rows: parsed.slice() }
       }
     }
-  } catch (err) {
-    // Fallback to in-memory store when host storage is unavailable.
-  }
-  return memorySavedResults.slice()
-}
-
-function writeStoredDemoResults(rows) {
-  memorySavedResults = rows.slice()
-  try {
-    if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') {
-      wx.setStorageSync(DEMO_RESULTS_KEY, JSON.stringify(rows))
+    return {
+      ok: false,
+      source: 'storage',
+      code: 'DEMO_STORAGE_CORRUPTED',
+      message: '本地演示存储数据格式异常，请清空演示存储后重试。',
+      rows: []
     }
   } catch (err) {
-    // Keep in-memory copy even if host storage rejects.
+    return {
+      ok: false,
+      source: 'storage',
+      code: 'DEMO_STORAGE_READ_FAILED',
+      message: '本地演示存储读取失败，请检查存储状态后重试。',
+      error: err,
+      rows: []
+    }
+  }
+}
+
+function writeDemoResultsState(rows) {
+  const normalized = Array.isArray(rows) ? rows.slice() : []
+  const trimmed = normalized.length > MAX_DEMO_RESULTS
+    ? normalized.slice(normalized.length - MAX_DEMO_RESULTS)
+    : normalized
+  const trimmedCount = normalized.length - trimmed.length
+
+  if (!hasHostStorageWrite()) {
+    memorySavedResults = trimmed.slice()
+    return { ok: true, source: 'memory', rows: trimmed.slice(), trimmedCount }
+  }
+
+  const serialized = JSON.stringify(trimmed)
+  try {
+    wx.setStorageSync(DEMO_RESULTS_KEY, serialized)
+    if (hasHostStorageRead()) {
+      const readBack = wx.getStorageSync(DEMO_RESULTS_KEY)
+      const confirmed = readBack === serialized ||
+        (Array.isArray(readBack) && JSON.stringify(readBack) === serialized)
+      if (!confirmed) {
+        return {
+          ok: false,
+          source: 'storage',
+          code: 'DEMO_STORAGE_WRITE_UNCONFIRMED',
+          message: '本地演示存储写入未确认，成绩未保存，请稍后重试。'
+        }
+      }
+    }
+    memorySavedResults = trimmed.slice()
+    return { ok: true, source: 'storage', rows: trimmed.slice(), trimmedCount }
+  } catch (err) {
+    return {
+      ok: false,
+      source: 'storage',
+      code: 'DEMO_STORAGE_WRITE_FAILED',
+      message: '本地演示存储写入失败，成绩未保存，请清理空间后重试。',
+      error: err
+    }
   }
 }
 
 function listDemoSavedResults() {
-  return readStoredDemoResults()
+  const state = readDemoResultsState()
+  return state.ok ? state.rows : []
 }
 
 function clearDemoSavedResults() {
-  memorySavedResults = []
+  if (!hasHostStorageRemove()) {
+    memorySavedResults = []
+    return { ok: true, source: 'memory' }
+  }
   try {
-    if (typeof wx !== 'undefined' && typeof wx.removeStorageSync === 'function') {
-      wx.removeStorageSync(DEMO_RESULTS_KEY)
+    wx.removeStorageSync(DEMO_RESULTS_KEY)
+    if (hasHostStorageRead()) {
+      const remaining = wx.getStorageSync(DEMO_RESULTS_KEY)
+      if (remaining !== '' && remaining !== undefined && remaining !== null) {
+        return {
+          ok: false,
+          source: 'storage',
+          code: 'DEMO_STORAGE_CLEAR_UNCONFIRMED',
+          message: '本地演示存储清空未确认，请重试。'
+        }
+      }
     }
+    memorySavedResults = []
+    return { ok: true, source: 'storage' }
   } catch (err) {
-    // Ignore cleanup errors in headless test environments.
+    return {
+      ok: false,
+      source: 'storage',
+      code: 'DEMO_STORAGE_CLEAR_FAILED',
+      message: '本地演示存储清空失败，请重试。',
+      error: err
+    }
   }
 }
 
-function buildSwimmerPersonalBests(swimmerId) {
+function buildSwimmerPersonalBests(swimmerId, savedRows) {
   const bestMap = new Map()
   const seed = INITIAL_DEMO_PBS[swimmerId] || []
   for (let i = 0; i < seed.length; i++) {
@@ -168,7 +264,7 @@ function buildSwimmerPersonalBests(swimmerId) {
     const key = `${item.stroke}|${item.distance}|${item.poolType}`
     bestMap.set(key, { ...item })
   }
-  const saved = readStoredDemoResults()
+  const saved = Array.isArray(savedRows) ? savedRows : listDemoSavedResults()
   for (let i = 0; i < saved.length; i++) {
     const row = saved[i]
     if (!row || row.swimmerId !== swimmerId) continue
@@ -324,7 +420,21 @@ const defaultDemoAdapter = {
       }
     }
 
-    const saved = readStoredDemoResults()
+    const storageState = readDemoResultsState()
+    if (!storageState.ok) {
+      return {
+        ok: true,
+        result: {
+          ok: false,
+          error: {
+            code: storageState.code,
+            message: storageState.message
+          }
+        }
+      }
+    }
+
+    const saved = storageState.rows.slice()
     const requestId = typeof submission.clientRequestId === 'string' ? submission.clientRequestId.trim() : ''
     if (requestId) {
       const existing = saved.find(row => row.clientRequestId === requestId)
@@ -347,7 +457,7 @@ const defaultDemoAdapter = {
     const distance = Number(submission.distance)
     const stroke = submission.stroke || ''
     const poolType = submission.poolType || ''
-    const prevBests = buildSwimmerPersonalBests(swimmerId)
+    const prevBests = buildSwimmerPersonalBests(swimmerId, saved)
     const matched = prevBests.find(item => item.stroke === stroke && Number(item.distance) === distance && item.poolType === poolType)
     const isPersonalBest = Number.isFinite(timeSeconds) && timeSeconds > 0 && (!matched || timeSeconds < matched.bestSeconds)
 
@@ -363,7 +473,20 @@ const defaultDemoAdapter = {
       isPersonalBest,
       savedAt: Date.now()
     })
-    writeStoredDemoResults(saved)
+
+    const writeResult = writeDemoResultsState(saved)
+    if (!writeResult.ok) {
+      return {
+        ok: true,
+        result: {
+          ok: false,
+          error: {
+            code: writeResult.code,
+            message: writeResult.message
+          }
+        }
+      }
+    }
 
     return {
       ok: true,
@@ -458,6 +581,8 @@ function callSaveResult(submission) {
 }
 
 module.exports = {
+  DEMO_RESULTS_KEY,
+  MAX_DEMO_RESULTS,
   isCloudAvailable,
   safeCallFunction,
   createResultRequestId,
@@ -469,6 +594,7 @@ module.exports = {
   enableDemoMode,
   setBackendAdapter,
   resetBackendAdapter,
+  readDemoResultsState,
   listDemoSavedResults,
   clearDemoSavedResults
 }

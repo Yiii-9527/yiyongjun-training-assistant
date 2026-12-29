@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene-and-test:
+    name: Hygiene Check & Full Test Suite (Node + FFmpeg)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ensure FFmpeg is available for AAC codec integration tests
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Run OSS hygiene & AppID sanitization check
+        run: npm run check:hygiene
+
+      - name: Run full test suite and enforce zero skipped AAC tests
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap miniprogram/training-assistant/tests/*.test.cjs tests/training-assistant/*.test.cjs | tee test-output.tap
+          grep -q "^# fail 0$" test-output.tap
+          grep -q "^# skipped 0$" test-output.tap

@@ -1,0 +1,5 @@
+#!/bin/sh
+# 逸泳君 · 训练助手开源版提交前自动脱敏防线
+# 启用方式：git config core.hooksPath .githooks
+
+node scripts/check-oss-hygiene.cjs
