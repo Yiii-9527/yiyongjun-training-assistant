@@ -1,4 +1,4 @@
-# 逸泳君 · 训练助手 | YiYongJun Training Assistant
+# 逸泳君 · 游泳训练助手 | YiYongJun Training Assistant
 
 > 面向游泳教练、泳队与游泳爱好者的微信小程序「训练助手」开源核心模块（三模式合一：测验计时 / 包干模式 / 间歇模式）。
 >
