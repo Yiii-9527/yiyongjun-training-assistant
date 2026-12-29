@@ -24,8 +24,8 @@
 - **FFmpeg（可选，完整音频测试需要）**：将 `ffmpeg` 加入系统 `PATH`，或通过环境变量 `FFMPEG_PATH` 指定可执行文件路径
 - **微信开发者工具**：导入仓库根目录即可，默认使用测试号 `touristappid`
 
-### 启用提交前自动脱敏 Hook（强烈推荐）
-在微信开发者工具中使用测试号真机调试时，工具可能会改写本地 `project.config.json` 中的 `appid`。请务必启用本仓库内置的 `pre-commit` 防线，避免误提交个人测试号或敏感配置：
+### 启用提交前 / 推送前自动脱敏 Hook（强烈推荐）
+在微信开发者工具中使用测试号真机调试时，工具可能会改写本地 `project.config.json` 中的 `appid`。请务必启用本仓库内置的 `pre-commit`（检查实际暂存区内容）与 `pre-push`（检查待推送提交快照）防线（均带 `100755` 可执行权限，兼容 Windows / macOS / Linux），避免误提交个人测试号或敏感配置：
 
 ```bash
 npm run setup:hooks

@@ -8,7 +8,7 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
 [![WeChat Mini Program](https://img.shields.io/badge/Platform-WeChat%20Mini%20Program-07C160.svg)](#快速上手--quick-start)
-[![CI](https://img.shields.io/badge/CI-Node%20%2B%20FFmpeg-339933.svg)](./.github/workflows/ci.yml)
+[![CI](https://github.com/Yiii-9527/yiyongjun-training-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Yiii-9527/yiyongjun-training-assistant/actions/workflows/ci.yml)
 
 ---
 
@@ -54,9 +54,9 @@
 2. 打开**微信开发者工具** → 选择「导入项目」。
 3. 项目目录选择本仓库根目录（包含 `project.config.json`）。
 4. AppID 可保持默认的测试号 `touristappid`（或本地临时切换为您自己的测试 AppID 进行真机预览），**无需开通微信云开发**。
-5. 编译后即可从演示首页进入「训练助手」，直接体验测验计时、包干模式与间歇模式（内置 2 支示例队伍、10 名虚拟泳者与本地入档演示，上限 200 条）。
+5. 编译后即可从演示首页进入「训练助手」，直接体验测验计时、包干模式与间歇模式（内置 2 支示例队伍、10 名虚拟泳者与本地入档演示；演示存储仅保留最近 200 条记录，演示 PB 统计与幂等去重覆盖初始示例 PB 及最近 200 条记录）。
 
-> **本地调试防误提交提醒**：若在微信开发者工具中使用测试号真机调试，工具可能会修改本地 `project.config.json` 中的 `appid`。建议执行一次 `npm run setup:hooks` 启用提交前自动检查，确保不会误将测试号 AppID 提交进 Git 历史。
+> **本地调试防误提交提醒**：若在微信开发者工具中使用测试号真机调试，工具可能会修改本地 `project.config.json` 中的 `appid`。建议执行一次 `npm run setup:hooks` 启用本地 `.githooks/pre-commit`（检查 Git 实际暂存区）与 `.githooks/pre-push`（检查待推送提交快照）双重防线，防止测试号 AppID 或私密文件进入 Git 历史。
 
 ### 方式二：运行自动化测试 | Running Tests
 
@@ -93,8 +93,8 @@ yiyongjun-training-assistant/
 │   ├── workflows/ci.yml                    # 自动脱敏校验 + Node + FFmpeg 全量测试 CI
 │   ├── ISSUE_TEMPLATE/                     # Bug / 功能建议模板
 │   └── pull_request_template.md            # PR 核查模板
-├── .githooks/pre-commit                    # 提交前本地脱敏与 AppID 防线
-├── scripts/check-oss-hygiene.cjs           # 零依赖 AppID / 隐私 / 音频 SHA-256 检查脚本
+├── .githooks/                              # pre-commit（暂存区）与 pre-push（待推提交）脱敏防线
+├── scripts/check-oss-hygiene.cjs           # 零依赖 AppID / 隐私 / LICENSE / 音频 SHA-256 检查脚本
 ├── miniprogram/
 │   ├── app.js / app.json / app.wxss        # 开源独立版入口配置（无云开发依赖）
 │   ├── pages/index/                        # 单机演示首页
@@ -140,7 +140,7 @@ cloud.setBackendAdapter({
   async callListTeams(params)       { /* 返回当前教练可见的活跃队伍列表 */ },
   async callListSwimmers(params)    { /* 按队伍/关键词分页返回运动员名单 */ },
   async callGetSwimmerDetail(params){ /* 核验运动员权限及历史 PB 列表 */ },
-  async callSaveResult(submission)  { /* 按 clientRequestId 幂等保存测验成绩 */ }
+  async callSaveResult(submission)  { /* 按 requestId 幂等保存测验成绩（冲突载荷应明确拒绝） */ }
 })
 ```
 
@@ -153,7 +153,7 @@ cloud.setBackendAdapter({
 3. **俱乐部数据隔离**：严格限定查询与写入操作只能访问当前所属俱乐部的数据。
 4. **队伍权限范围校验**：按当前教练被授权的 `teamIds` 校验目标队伍及运动员归属，防止跨队越权读取或写入。
 5. **成绩参数合法性校验**：服务端校验泳姿、距离、池长、耗时范围及运动员存在性。
-6. **幂等与防重复提交**：以 `clientRequestId` 为唯一键实现成绩写入幂等，避免弱网重试产生重复成绩记录。
+6. **幂等与防重复提交**：以 `requestId` 为唯一键实现成绩写入幂等（相同请求重试返回原记录 ID 与原 PB 判定；相同 `requestId` 携带不同成绩或归属时明确返回 `IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD` 拒绝），避免弱网重试产生重复成绩记录。
 
 ---
 

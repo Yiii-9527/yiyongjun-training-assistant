@@ -1,0 +1,14 @@
+#!/bin/sh
+# 逸泳君 · 训练助手开源版推送前自动脱敏防线（检查即将推送的提交快照）
+# Author: Leo.Li李逸
+# 启用方式：npm run setup:hooks
+
+set -e
+ZERO="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ -z "$local_sha" ] || [ "$local_sha" = "$ZERO" ]; then
+    continue
+  fi
+  node scripts/check-oss-hygiene.cjs --rev "$local_sha"
+done

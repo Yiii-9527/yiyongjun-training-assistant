@@ -13,7 +13,7 @@
   <view class="oss-card">
     <text class="oss-card-title">内置演示环境</text>
     <text class="oss-card-text">
-      当前使用本地模拟适配器（miniprogram/utils/cloud.js），已预置 2 支示例队伍、10 名虚拟泳者及本地成绩入档存储（上限 200 条），无需开通微信云开发即可完整体验。
+      当前使用本地模拟适配器（miniprogram/utils/cloud.js），已预置 2 支示例队伍、10 名虚拟泳者及本地成绩入档存储（仅保留最近 200 条记录，演示 PB 统计与幂等去重覆盖初始 PB 及最近 200 条记录），无需开通微信云开发即可完整体验。
     </text>
     <view class="oss-stat-row">
       <text class="oss-stat-label">本地演示已入档测验成绩</text>

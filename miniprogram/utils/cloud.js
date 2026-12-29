@@ -6,15 +6,18 @@
  * 1. 自定义后端适配器：调用 setBackendAdapter(customAdapter) 接入任意自有后端（REST / GraphQL / 自建服务）。
  * 2. 单机演示模式：调用 enableDemoMode()（app.js 默认开启），或当前运行环境未注入 wx.cloud.callFunction 时，
  *    自动使用内置本地模拟数据（2 支示例队伍、10 名虚拟泳者、本地测验成绩入档），零云开发依赖开箱即用。
+ *    说明：演示模式本地存储仅保留最近 200 条入档成绩（FIFO 淘汰）；演示 PB 判定与幂等去重范围
+ *    仅覆盖内置初始示例 PB 与当前保留的最近 200 条记录。
  * 3. 微信云开发直连：在 app.js 中移除 enableDemoMode() 并完成 wx.cloud.init({ env }) 后，
  *    自动转发至同名云函数（getUserContext / listTeams / listSwimmers / getSwimmerDetail / saveResult）。
  *
  * 安全提醒：开源前端校验不可替代生产服务端鉴权。接入真实后端时，服务端必须独立校验用户身份、
- * 俱乐部/队伍权限边界、成绩参数合法性，并按 clientRequestId 实现幂等防重提交。
+ * 俱乐部/队伍权限边界、成绩参数合法性，并按 requestId 实现幂等防重提交。
  */
 
 const DEMO_RESULTS_KEY = 'yyj:oss:demo-results:v1'
 const MAX_DEMO_RESULTS = 200
+const MAX_TIME_SECONDS = 86400
 const DEMO_CLUB_ID = 'demo_club_001'
 const DEMO_USER_ID = 'demo_coach_001'
 const DEMO_MEMBER_ID = 'demo_member_001'
@@ -64,9 +67,14 @@ const INITIAL_DEMO_PBS = Object.freeze({
 })
 
 let resultRequestCounter = 0
+let demoRecordSeq = 0
 let memorySavedResults = []
 let customBackendAdapter = null
 let forceDemoMode = false
+
+function cleanText(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
 
 function createResultRequestId() {
   resultRequestCounter = (resultRequestCounter + 1) % 1679616
@@ -74,6 +82,90 @@ function createResultRequestId() {
   const counter = resultRequestCounter.toString(36).padStart(4, '0')
   const randomPart = () => Math.random().toString(36).slice(2, 12).padEnd(10, '0')
   return `oss_result_v1.${timestamp}.${counter}.${randomPart()}.${randomPart()}`
+}
+
+function createDemoRecordId() {
+  demoRecordSeq += 1
+  const ts = Date.now().toString(36)
+  const seq = demoRecordSeq.toString(36).padStart(5, '0')
+  const rand = Math.random().toString(36).slice(2, 8).padEnd(6, '0')
+  return `demo_res_${ts}_${seq}_${rand}`
+}
+
+function extractRequestId(obj) {
+  if (!obj || typeof obj !== 'object') return ''
+  return cleanText(obj.requestId) || cleanText(obj.clientRequestId)
+}
+
+function isPlainRecordObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function isValidTimeSeconds(value) {
+  const num = Number(value)
+  return Number.isFinite(num) && num > 0 && num <= MAX_TIME_SECONDS
+}
+
+function isValidDistance(value) {
+  const num = Number(value)
+  return Number.isSafeInteger(num) && num > 0 && num <= 100000
+}
+
+function normalizeStoredDemoRecord(row) {
+  if (!isPlainRecordObject(row)) return null
+  const id = cleanText(row._id)
+  const swimmerId = cleanText(row.swimmerId)
+  const stroke = cleanText(row.stroke)
+  const poolType = cleanText(row.poolType)
+  const distance = Number(row.distance)
+  const timeSeconds = Number(row.timeSeconds)
+  if (!id || !swimmerId || !stroke || !poolType) return null
+  if (!isValidDistance(distance) || !isValidTimeSeconds(timeSeconds)) return null
+
+  if (row.requestId !== undefined && typeof row.requestId !== 'string') return null
+  if (row.clientRequestId !== undefined && typeof row.clientRequestId !== 'string') return null
+  const requestId = extractRequestId(row)
+  if (!requestId) return null
+
+  const resultDate = row.resultDate === undefined ? '' : cleanText(row.resultDate)
+  if (row.resultDate !== undefined && typeof row.resultDate !== 'string') return null
+
+  return {
+    _id: id,
+    requestId,
+    swimmerId,
+    stroke,
+    distance,
+    poolType,
+    timeSeconds,
+    ...(resultDate ? { resultDate } : {}),
+    isPersonalBest: row.isPersonalBest === true,
+    savedAt: Number.isFinite(Number(row.savedAt)) ? Number(row.savedAt) : 0
+  }
+}
+
+function validateAndNormalizeRows(rawRows) {
+  if (!Array.isArray(rawRows)) return null
+  const normalized = []
+  for (let i = 0; i < rawRows.length; i++) {
+    const clean = normalizeStoredDemoRecord(rawRows[i])
+    if (!clean) return null
+    normalized.push(clean)
+  }
+  return normalized
+}
+
+function sameSubmissionPayload(existing, incoming) {
+  if (!existing || !incoming) return false
+  if (existing.swimmerId !== incoming.swimmerId) return false
+  if (existing.stroke !== incoming.stroke) return false
+  if (Number(existing.distance) !== Number(incoming.distance)) return false
+  if (existing.poolType !== incoming.poolType) return false
+  if (Math.round(Number(existing.timeSeconds) * 100) !== Math.round(Number(incoming.timeSeconds) * 100)) return false
+  const leftDate = cleanText(existing.resultDate)
+  const rightDate = cleanText(incoming.resultDate)
+  if (leftDate && rightDate && leftDate !== rightDate) return false
+  return true
 }
 
 function isCloudAvailable() {
@@ -149,24 +241,33 @@ function readDemoResultsState() {
       memorySavedResults = []
       return { ok: true, source: 'storage', rows: [] }
     }
+    let parsed = null
     if (Array.isArray(raw)) {
-      memorySavedResults = raw.slice()
-      return { ok: true, source: 'storage', rows: raw.slice() }
-    }
-    if (typeof raw === 'string') {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) {
-        memorySavedResults = parsed.slice()
-        return { ok: true, source: 'storage', rows: parsed.slice() }
+      parsed = raw
+    } else if (typeof raw === 'string') {
+      parsed = JSON.parse(raw)
+    } else {
+      return {
+        ok: false,
+        source: 'storage',
+        code: 'DEMO_STORAGE_CORRUPTED',
+        message: '本地演示存储数据格式异常，请清空演示存储后重试。',
+        rows: []
       }
     }
-    return {
-      ok: false,
-      source: 'storage',
-      code: 'DEMO_STORAGE_CORRUPTED',
-      message: '本地演示存储数据格式异常，请清空演示存储后重试。',
-      rows: []
+
+    const normalized = validateAndNormalizeRows(parsed)
+    if (!normalized) {
+      return {
+        ok: false,
+        source: 'storage',
+        code: 'DEMO_STORAGE_CORRUPTED',
+        message: '本地演示存储记录结构损坏，请清空演示存储后重试。',
+        rows: []
+      }
     }
+    memorySavedResults = normalized.slice()
+    return { ok: true, source: 'storage', rows: normalized }
   } catch (err) {
     return {
       ok: false,
@@ -188,36 +289,53 @@ function writeDemoResultsState(rows) {
 
   if (!hasHostStorageWrite()) {
     memorySavedResults = trimmed.slice()
-    return { ok: true, source: 'memory', rows: trimmed.slice(), trimmedCount }
+    return { ok: true, outcome: 'confirmed', source: 'memory', rows: trimmed.slice(), trimmedCount }
   }
 
   const serialized = JSON.stringify(trimmed)
   try {
     wx.setStorageSync(DEMO_RESULTS_KEY, serialized)
-    if (hasHostStorageRead()) {
-      const readBack = wx.getStorageSync(DEMO_RESULTS_KEY)
-      const confirmed = readBack === serialized ||
-        (Array.isArray(readBack) && JSON.stringify(readBack) === serialized)
-      if (!confirmed) {
-        return {
-          ok: false,
-          source: 'storage',
-          code: 'DEMO_STORAGE_WRITE_UNCONFIRMED',
-          message: '本地演示存储写入未确认，成绩未保存，请稍后重试。'
-        }
-      }
-    }
-    memorySavedResults = trimmed.slice()
-    return { ok: true, source: 'storage', rows: trimmed.slice(), trimmedCount }
   } catch (err) {
     return {
       ok: false,
+      outcome: 'failed',
       source: 'storage',
       code: 'DEMO_STORAGE_WRITE_FAILED',
       message: '本地演示存储写入失败，成绩未保存，请清理空间后重试。',
       error: err
     }
   }
+
+  // setStorageSync succeeded; readback failure means the persistence outcome is unconfirmed
+  // and must be retried with the original requestId rather than treated as a fresh record.
+  if (hasHostStorageRead()) {
+    try {
+      const readBack = wx.getStorageSync(DEMO_RESULTS_KEY)
+      const confirmed = readBack === serialized ||
+        (Array.isArray(readBack) && JSON.stringify(readBack) === serialized)
+      if (!confirmed) {
+        return {
+          ok: false,
+          outcome: 'unconfirmed',
+          source: 'storage',
+          code: 'RESULT_SAVE_RETRYABLE',
+          message: '入档结果未确认，可用原请求重试。'
+        }
+      }
+    } catch (err) {
+      return {
+        ok: false,
+        outcome: 'unconfirmed',
+        source: 'storage',
+        code: 'RESULT_SAVE_RETRYABLE',
+        message: '入档结果未确认，可用原请求重试。',
+        error: err
+      }
+    }
+  }
+
+  memorySavedResults = trimmed.slice()
+  return { ok: true, outcome: 'confirmed', source: 'storage', rows: trimmed.slice(), trimmedCount }
 }
 
 function listDemoSavedResults() {
@@ -264,12 +382,12 @@ function buildSwimmerPersonalBests(swimmerId, savedRows) {
     const key = `${item.stroke}|${item.distance}|${item.poolType}`
     bestMap.set(key, { ...item })
   }
-  const saved = Array.isArray(savedRows) ? savedRows : listDemoSavedResults()
+  const saved = Array.isArray(savedRows) ? savedRows : []
   for (let i = 0; i < saved.length; i++) {
     const row = saved[i]
     if (!row || row.swimmerId !== swimmerId) continue
     const sec = Number(row.timeSeconds)
-    if (!Number.isFinite(sec) || sec <= 0) continue
+    if (!isValidTimeSeconds(sec)) continue
     const key = `${row.stroke}|${Number(row.distance)}|${row.poolType}`
     const prev = bestMap.get(key)
     if (!prev || sec < prev.bestSeconds) {
@@ -329,7 +447,7 @@ const defaultDemoAdapter = {
   },
 
   async callListSwimmers(params = {}) {
-    const teamId = typeof params.teamId === 'string' ? params.teamId.trim() : ''
+    const teamId = cleanText(params.teamId)
     if (!DEMO_TEAM_IDS.includes(teamId)) {
       return {
         ok: true,
@@ -339,7 +457,7 @@ const defaultDemoAdapter = {
         }
       }
     }
-    const keyword = typeof params.keyword === 'string' ? params.keyword.trim().toLowerCase() : ''
+    const keyword = cleanText(params.keyword).toLowerCase()
     const pageSize = Math.max(1, Math.min(Number(params.pageSize) || 25, 50))
     const offset = Number.isInteger(Number(params.cursor)) && Number(params.cursor) >= 0 ? Number(params.cursor) : 0
 
@@ -372,7 +490,7 @@ const defaultDemoAdapter = {
   },
 
   async callGetSwimmerDetail(params = {}) {
-    const swimmerId = typeof params.swimmerId === 'string' ? params.swimmerId.trim() : ''
+    const swimmerId = cleanText(params.swimmerId)
     const swimmer = DEMO_SWIMMERS.find(item => item._id === swimmerId)
     if (!swimmer) {
       return {
@@ -384,6 +502,13 @@ const defaultDemoAdapter = {
       }
     }
     const team = DEMO_TEAMS.find(item => item._id === swimmer.teamId)
+    const storageState = readDemoResultsState()
+    // When historical demo storage cannot be read safely, return personalBests: null so
+    // club-roster.predictPB pauses PB prediction (returns null) instead of guessing from partial data.
+    const performance = storageState.ok
+      ? { personalBests: buildSwimmerPersonalBests(swimmer._id, storageState.rows) }
+      : { personalBests: null, storageDegraded: true, storageErrorCode: storageState.code }
+
     return {
       ok: true,
       result: {
@@ -400,15 +525,13 @@ const defaultDemoAdapter = {
           canEdit: true,
           swimmerId: swimmer._id
         },
-        performance: {
-          personalBests: buildSwimmerPersonalBests(swimmer._id)
-        }
+        performance
       }
     }
   },
 
   async callSaveResult(submission = {}) {
-    const swimmerId = typeof submission.swimmerId === 'string' ? submission.swimmerId.trim() : ''
+    const swimmerId = cleanText(submission.swimmerId)
     const swimmer = DEMO_SWIMMERS.find(item => item._id === swimmerId)
     if (!swimmer) {
       return {
@@ -416,6 +539,21 @@ const defaultDemoAdapter = {
         result: {
           ok: false,
           error: { code: 'SWIMMER_NOT_FOUND', message: '运动员不存在' }
+        }
+      }
+    }
+
+    const stroke = cleanText(submission.stroke)
+    const poolType = cleanText(submission.poolType)
+    const distance = Number(submission.distance)
+    const timeSeconds = Number(submission.timeSeconds ?? submission.resultSeconds)
+    const resultDate = cleanText(submission.resultDate)
+    if (!stroke || !poolType || !isValidDistance(distance) || !isValidTimeSeconds(timeSeconds)) {
+      return {
+        ok: true,
+        result: {
+          ok: false,
+          error: { code: 'TIME_SECONDS_INVALID', message: '成绩超出现有入档范围。' }
         }
       }
     }
@@ -435,15 +573,36 @@ const defaultDemoAdapter = {
     }
 
     const saved = storageState.rows.slice()
-    const requestId = typeof submission.clientRequestId === 'string' ? submission.clientRequestId.trim() : ''
+    const requestId = extractRequestId(submission)
+    const incomingPayload = {
+      swimmerId,
+      stroke,
+      distance,
+      poolType,
+      timeSeconds,
+      ...(resultDate ? { resultDate } : {})
+    }
+
     if (requestId) {
-      const existing = saved.find(row => row.clientRequestId === requestId)
+      const existing = saved.find(row => extractRequestId(row) === requestId)
       if (existing) {
+        if (!sameSubmissionPayload(existing, incomingPayload)) {
+          return {
+            ok: true,
+            result: {
+              ok: false,
+              error: {
+                code: 'IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD',
+                message: '原请求的成绩或归属已变化，请核查现有档案。'
+              }
+            }
+          }
+        }
         return {
           ok: true,
           result: {
             ok: true,
-            isPersonalBest: Boolean(existing.isPersonalBest),
+            isPersonalBest: existing.isPersonalBest === true,
             result: {
               _id: existing._id,
               swimmerId: existing.swimmerId
@@ -453,23 +612,20 @@ const defaultDemoAdapter = {
       }
     }
 
-    const timeSeconds = Number(submission.timeSeconds ?? submission.resultSeconds)
-    const distance = Number(submission.distance)
-    const stroke = submission.stroke || ''
-    const poolType = submission.poolType || ''
     const prevBests = buildSwimmerPersonalBests(swimmerId, saved)
     const matched = prevBests.find(item => item.stroke === stroke && Number(item.distance) === distance && item.poolType === poolType)
-    const isPersonalBest = Number.isFinite(timeSeconds) && timeSeconds > 0 && (!matched || timeSeconds < matched.bestSeconds)
+    const isPersonalBest = !matched || timeSeconds < matched.bestSeconds
 
-    const recordId = `demo_res_${Date.now().toString(36)}_${(saved.length + 1).toString(36)}`
+    const recordId = createDemoRecordId()
     saved.push({
       _id: recordId,
-      clientRequestId: requestId || createResultRequestId(),
+      requestId: requestId || createResultRequestId(),
       swimmerId,
       stroke,
       distance,
       poolType,
       timeSeconds,
+      ...(resultDate ? { resultDate } : {}),
       isPersonalBest,
       savedAt: Date.now()
     })
@@ -482,7 +638,8 @@ const defaultDemoAdapter = {
           ok: false,
           error: {
             code: writeResult.code,
-            message: writeResult.message
+            message: writeResult.message,
+            outcome: writeResult.outcome
           }
         }
       }

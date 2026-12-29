@@ -1,5 +1,7 @@
 #!/bin/sh
-# 逸泳君 · 训练助手开源版提交前自动脱敏防线
-# 启用方式：git config core.hooksPath .githooks
+# 逸泳君 · 训练助手开源版提交前自动脱敏防线（检查 Git 实际暂存区内容）
+# Author: Leo.Li李逸
+# 启用方式：npm run setup:hooks
 
-node scripts/check-oss-hygiene.cjs
+set -e
+node scripts/check-oss-hygiene.cjs --staged

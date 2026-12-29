@@ -18,7 +18,7 @@
 
 如果您发现了安全隐患，**请勿直接提交公开 Issue**，建议通过以下方式私下反馈：
 
-1. **优先方式**：使用 GitHub 仓库的 **Security → Advisories → Report a vulnerability**（仓库公开后可用）提交私密漏洞报告。
+1. **优先方式**：使用 GitHub 仓库的 **Security → Advisories → Report a vulnerability** 提交私密漏洞报告（注：仓库切换为 Public 后需在 `Settings → Code security` 中手动开启 *Private vulnerability reporting* 方可生效）。
 2. **备选方式**：在公开 Issue 中仅说明「需反馈安全问题，请求私下联系方式」，待维护者响应后再传递细节。
 
 反馈时请尽可能包含：
@@ -32,4 +32,4 @@
 
 如果您通过 `cloud.setBackendAdapter(...)` 或微信云开发将本模块接入自己的生产后端，请注意：
 - **前端校验不可替代服务端鉴权**。本模块内的角色与权限检查仅用于客户端体验与本地数据隔离防串号。
-- 您的生产服务端必须独立完成用户身份认证、俱乐部/队伍数据越权校验、成绩范围校验与基于 `clientRequestId` 的幂等写入保护。
+- 您的生产服务端必须独立完成用户身份认证、俱乐部/队伍数据越权校验、成绩范围校验与基于 `requestId` 的幂等写入保护。
