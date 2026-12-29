@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "usingComponents": {},
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "包干模式",
+  "backgroundColor": "#EEF7FF",
+  "disableScroll": true
+}

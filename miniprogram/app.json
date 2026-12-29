@@ -1,0 +1,22 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "subPackages": [
+    {
+      "root": "training-assistant",
+      "pages": [
+        "pages/session/session",
+        "pages/drill/drill"
+      ]
+    }
+  ],
+  "window": {
+    "navigationBarTitleText": "逸泳君 · 训练助手",
+    "navigationBarBackgroundColor": "#0E7490",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#EEF7FF"
+  },
+  "usingComponents": {},
+  "lazyCodeLoading": "requiredComponents"
+}

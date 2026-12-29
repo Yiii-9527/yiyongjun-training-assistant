@@ -1,0 +1,123 @@
+.oss-home {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32rpx 28rpx 48rpx;
+  background: linear-gradient(180deg, #d7ecff 0%, #f2f8ff 36%, #eef7ff 100%);
+}
+
+.oss-hero {
+  padding: 36rpx 30rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 16rpx 44rpx rgba(31, 94, 158, 0.12);
+}
+
+.oss-badge {
+  display: inline-block;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.oss-title {
+  display: block;
+  margin-top: 20rpx;
+  font-size: 42rpx;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.oss-subtitle {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #475569;
+}
+
+.oss-desc {
+  display: block;
+  margin-top: 20rpx;
+  font-size: 26rpx;
+  line-height: 1.65;
+  color: #334155;
+}
+
+.oss-primary-btn {
+  margin-top: 28rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 20rpx;
+  background: #0e7490;
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.oss-secondary-btn {
+  margin-top: 16rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: 20rpx;
+  background: #f0f9ff;
+  color: #0e7490;
+  border: 2rpx solid #bae6fd;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.oss-card {
+  margin-top: 24rpx;
+  padding: 28rpx 30rpx;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12rpx 32rpx rgba(31, 94, 158, 0.08);
+}
+
+.oss-card-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.oss-card-text {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 25rpx;
+  line-height: 1.65;
+  color: #475569;
+}
+
+.oss-stat-row {
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 2rpx solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.oss-stat-label {
+  font-size: 26rpx;
+  color: #334155;
+}
+
+.oss-stat-value {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #0e7490;
+}
+
+.oss-ghost-btn {
+  margin-top: 18rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  border-radius: 16rpx;
+  background: #f8fafc;
+  color: #475569;
+  border: 2rpx solid #cbd5e1;
+  font-size: 25rpx;
+}

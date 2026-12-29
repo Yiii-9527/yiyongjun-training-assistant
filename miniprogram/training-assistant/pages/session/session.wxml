@@ -1,0 +1,367 @@
+<template name="timingFeedback">
+  <view class="swim-feedback" aria-live="polite">
+    <text wx:if="{{accessNote}}">{{accessNote}}</text>
+    <button wx:if="{{access === 'unknown'}}" class="swim-secondary" bindtap="onVerify">重新核验</button>
+    <text wx:if="{{storageError}}" class="swim-error">{{storageError}}</text>
+    <button wx:if="{{storageError}}" class="swim-secondary" bindtap="onRetryStorage">重试保存</button>
+    <text wx:if="{{audioNote}}">{{audioNote}}</text>
+  </view>
+</template>
+
+<template name="testScoreRow">
+  <view class="swim-row {{item.rank === 1 ? 'swim-first' : ''}}">
+    <view class="swim-score-line">
+      <text class="swim-rank">{{item.rank ? item.rank + '名' : '—'}}</text>
+      <text class="swim-name">{{item.name}}</text>
+      <text class="swim-score {{item.score.length > 12 ? 'swim-extended-score' : ''}}">{{item.score}}</text>
+    </view>
+    <view class="swim-row-details">
+      <view class="swim-row-label">
+        <text class="swim-meta">到达 #{{item.arrivalOrder}} · {{item.status}}</text>
+        <text wx:if="{{item.rank}}" class="swim-meta">落后第一 <text class="{{item.leaderGap !== '—' && item.leaderGap !== '+0.00' ? 'swim-gap-leader' : ''}}">{{item.leaderGap}}</text> · 相邻差 <text class="{{item.adjacentGap !== '—' && item.adjacentGap !== '+0.00' ? 'swim-gap-adjacent' : ''}}">{{item.adjacentGap}}</text></text>
+        <text wx:if="{{item.pbText}}" class="swim-pb {{item.pbConfirmed ? 'swim-pb-confirmed' : ''}} {{!item.pbConfirmed && item.pbText === '预计刷新 PB' ? 'swim-pb-predicted' : ''}}">{{item.pbText}}</text>
+        <text wx:if="{{item.error}}" class="swim-error">{{item.error}}</text>
+      </view>
+      <button wx:if="{{match}}" class="swim-inline" data-id="{{item.id}}" disabled="{{locked}}" bindtap="onOpenRoster">{{item.name === '待匹配' ? '配名' : '改名'}}</button>
+      <button wx:if="{{restore}}" class="swim-inline" data-id="{{item.id}}" disabled="{{locked}}" bindtap="onRestoreRecord">恢复</button>
+    </view>
+  </view>
+</template>
+
+<view wx:if="{{activeMode === 'session'}}" class="timer-page swim-test {{compact ? 'swim-compact' : ''}}" capture-bind:touchstart="onTouchGuard">
+  <view class="timer-nav swim-nav" style="{{navStyle}}">
+    <button class="timer-back" bindtap="onBack" aria-label="返回"><view class="timer-back-arrow"></view><text>返回</text></button>
+    <view class="timer-nav-title swim-nav-title" style="{{navTitleStyle}}{{capsuleLeft ? 'right:' + capsuleLeft + 'px;' : ''}}">测验计时</view>
+  </view>
+
+  <scroll-view wx:if="{{phase === 'IDLE'}}" class="timer-scroll swim-scroll" scroll-y>
+    <view class="swim-stack">
+      <view wx:if="{{accessNote}}" class="yyj-next-card swim-card swim-feedback">
+        <text>{{accessNote}}</text>
+        <button wx:if="{{access === 'unknown'}}" class="swim-secondary" bindtap="onVerify">重新核验</button>
+      </view>
+      <block wx:if="{{access === 'allowed'}}">
+        <view class="ta-mode-bar" role="tablist" aria-label="训练模式切换">
+          <button class="ta-mode-tab ta-mode-tab-active" aria-selected="true">测验计时</button>
+          <button class="ta-mode-tab" aria-selected="false" bindtap="onOpenDrill">包干模式</button>
+          <button class="ta-mode-tab" aria-selected="false" bindtap="onOpenInterval">间歇模式</button>
+        </view>
+        <view class="session-v2-config">
+          <view class="session-v2-meta-row">
+            <text class="session-v2-meta-note">训练辅助计时</text>
+            <button class="session-v2-history-btn" bindtap="onHistory" aria-label="本机历史">
+              <view class="session-v2-history-face">本机历史</view>
+            </button>
+          </view>
+
+          <view class="session-v2-formula" aria-label="{{v2FormulaMain}}，{{v2FormulaMeta}}">
+            <view class="session-v2-formula-left">
+              <text class="session-v2-formula-main session-v2-num">{{v2FormulaMain}}<text wx:if="{{v2FormulaMain && !kickPending && config.poolLength}}"> · {{config.poolLength}}m池</text></text>
+              <text class="session-v2-formula-label">测验项目</text>
+            </view>
+            <view class="session-v2-formula-divider"></view>
+            <view class="session-v2-formula-right">
+              <text class="session-v2-formula-mode">{{config.startMode === 'voice' ? '语音发令' : '手动按表'}}</text>
+              <text class="session-v2-formula-label">发令方式</text>
+            </view>
+          </view>
+
+          <view class="session-v2-card">
+            <view class="session-v2-card-head">
+              <view class="session-v2-title-group">
+                <text class="session-v2-card-title">测验项目</text>
+                <text class="session-v2-count-badge">5项</text>
+              </view>
+              <button class="session-v2-info-btn" data-key="sessionCore" bindtap="onOpenV2Info" aria-label="查看测验参数与发令说明">
+                <view class="session-v2-icon-info">
+                  <view class="session-v2-icon-info-dot"></view>
+                  <view class="session-v2-icon-info-stem"></view>
+                </view>
+              </button>
+            </view>
+
+            <view wx:if="{{kickPending}}" class="session-v2-kick-alert" aria-live="polite">混合泳不支持打腿，请选择一种打腿泳姿</view>
+
+            <view class="session-v2-field-block session-v2-field-inline">
+              <text class="session-v2-field-label">池长</text>
+              <view class="session-v2-seg-group">
+                <button class="session-v2-pill session-v2-num {{config.poolLength === 25 ? 'session-v2-pill-active' : ''}}" data-field="poolLength" data-value="{{25}}" aria-pressed="{{config.poolLength === 25}}" bindtap="onOption">
+                  <view class="session-v2-pill-face session-v2-seg-face session-v2-num">25 米</view>
+                </button>
+                <button class="session-v2-pill session-v2-num {{config.poolLength === 50 ? 'session-v2-pill-active' : ''}}" data-field="poolLength" data-value="{{50}}" aria-pressed="{{config.poolLength === 50}}" bindtap="onOption">
+                  <view class="session-v2-pill-face session-v2-seg-face session-v2-num">50 米</view>
+                </button>
+              </view>
+            </view>
+
+            <view class="session-v2-field-block session-v2-field-stack">
+              <text class="session-v2-field-label">距离</text>
+              <view class="session-v2-dist-row">
+                <button wx:for="{{distanceOptions}}" wx:key="*this" class="session-v2-pill session-v2-dist-pill session-v2-num {{config.distanceMeters === item ? 'session-v2-pill-active' : ''}}" data-field="distanceMeters" data-value="{{item}}" aria-label="{{item}}米" aria-pressed="{{config.distanceMeters === item}}" bindtap="onOption">
+                  <view class="session-v2-pill-face session-v2-dist-face session-v2-num">{{item}}m</view>
+                </button>
+              </view>
+            </view>
+
+            <view class="session-v2-field-block session-v2-field-inline">
+              <text class="session-v2-field-label">类型</text>
+              <view class="session-v2-seg-group">
+                <button wx:for="{{strokeTypes}}" wx:key="*this" class="session-v2-pill {{isKickMode === (item === '打腿') ? 'session-v2-pill-active' : ''}}" data-field="strokeType" data-value="{{item}}" aria-pressed="{{isKickMode === (item === '打腿')}}" bindtap="onOption">
+                  <view class="session-v2-pill-face session-v2-seg-face">{{item}}</view>
+                </button>
+              </view>
+            </view>
+
+            <view class="session-v2-field-block session-v2-field-stack">
+              <text class="session-v2-field-label">泳姿</text>
+              <view class="session-v2-stroke-row">
+                <button wx:for="{{strokeOptions}}" wx:key="*this" class="session-v2-pill session-v2-stroke-pill {{baseStroke === item ? 'session-v2-pill-active' : ''}}" data-field="stroke" data-value="{{item}}" aria-pressed="{{baseStroke === item}}" bindtap="onOption">
+                  <view class="session-v2-pill-face session-v2-stroke-face">{{item}}</view>
+                </button>
+              </view>
+            </view>
+
+            <view class="session-v2-field-block session-v2-field-inline">
+              <text class="session-v2-field-label">发令方式</text>
+              <view class="session-v2-seg-group">
+                <button class="session-v2-pill {{config.startMode === 'manual' ? 'session-v2-pill-active' : ''}}" data-field="startMode" data-value="manual" aria-pressed="{{config.startMode === 'manual'}}" bindtap="onOption">
+                  <view class="session-v2-pill-face session-v2-seg-face">手动按表</view>
+                </button>
+                <button class="session-v2-pill {{config.startMode === 'voice' ? 'session-v2-pill-active' : ''}}" data-field="startMode" data-value="voice" aria-pressed="{{config.startMode === 'voice'}}" bindtap="onOption">
+                  <view class="session-v2-pill-face session-v2-seg-face">语音发令</view>
+                </button>
+              </view>
+            </view>
+          </view>
+
+          <view class="session-v2-card session-v2-more-card">
+            <button class="session-v2-more-head" bindtap="onToggleV2More" aria-expanded="{{v2MoreOpen}}">
+              <view class="session-v2-more-left">
+                <text class="session-v2-more-title">高级设置</text>
+                <text class="session-v2-more-badge {{v2MoreIsDefault ? 'session-v2-more-badge-default' : 'session-v2-more-badge-custom'}}">{{v2MoreIsDefault ? '标准配置' : '已自定义'}}</text>
+                <view wx:if="{{!v2MoreIsDefault}}" class="session-v2-more-dot"></view>
+                <text class="session-v2-more-summary">{{config.announce ? '成绩播报已开启' : '成绩播报已关闭'}}</text>
+              </view>
+              <view class="session-v2-more-right">
+                <view class="session-v2-chevron {{v2MoreOpen ? 'session-v2-chevron-open' : ''}}"></view>
+              </view>
+            </button>
+
+            <view wx:if="{{v2MoreOpen}}" class="session-v2-more-body">
+              <label class="swim-switch session-v2-switch-row"><text class="session-v2-field-label">成绩播报</text><switch checked="{{config.announce}}" color="#1769BF" bindchange="onAnnounceChange"/></label>
+              <view class="swim-credit swim-meta session-v2-credit">
+                <text user-select>音频署名 · zh_syllabs © 2013 Wang Chen、Lopez Hugo、Vion Nicolas。录音 Chen Wang。16 个音节经裁切、归一化、变速、拼接及 AAC 转码，改编录音沿用 CC BY-SA 3.0。</text>
+                <text user-select>来源 https://github.com/hugolpz/audio-cmn/tree/master/64k/syllabs</text>
+                <text user-select>许可 https://creativecommons.org/licenses/by-sa/3.0/</text>
+                <text>英文口令由 speak.js / eSpeak 1.45.04 合成。短哨、长哨和电子发令信号由项目本地合成。</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+      <view wx:if="{{storageError || notice || audioNote}}" class="swim-feedback" aria-live="polite">
+        <text wx:if="{{storageError}}" class="swim-error">{{storageError}}</text>
+        <button wx:if="{{storageError}}" class="swim-secondary" bindtap="onRetryStorage">重试保存</button>
+        <text wx:if="{{notice}}">{{notice}}</text>
+        <text wx:if="{{audioNote}}">{{audioNote}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view wx:elif="{{phase === 'PREPARING'}}" class="swim-ready">
+    <text class="swim-project">{{config.distanceMeters}}米{{config.stroke}} · {{config.poolLength}}米池</text>
+    <text class="swim-heading">训练辅助发令</text>
+    <text wx:if="{{notice}}" class="swim-error" aria-live="polite">{{notice}}</text>
+    <button class="swim-secondary swim-end" bindtap="onCancelStart">取消发令</button>
+  </view>
+
+  <block wx:elif="{{phase === 'RUNNING'}}">
+    <view class="yyj-next-card swim-card swim-clock-card">
+      <view class="swim-clock-meta">
+        <text class="swim-project">{{config.distanceMeters}}米{{config.stroke}}<text class="swim-pool"> · {{config.poolLength}}米池</text></text>
+        <text class="swim-count" aria-live="polite">到达 {{arrivalCount}} 人</text>
+      </view>
+      <text class="swim-clock {{clock.length > 14 ? 'swim-clock-extra' : clock.length > 11 ? 'swim-clock-long' : clock.length > 8 ? 'swim-clock-hours' : ''}}">{{clock}}</text>
+    </view>
+    <scroll-view class="timer-scroll swim-scroll" scroll-y>
+      <view class="swim-stack">
+        <view class="yyj-next-card swim-card swim-board">
+          <view class="swim-card-head">
+            <text class="swim-heading">实时成绩榜</text>
+            <label class="swim-switch swim-live-switch">
+              <text>播报</text><switch checked="{{config.announce}}" color="#1769BF" bindchange="onAnnounceChange"/>
+            </label>
+          </view>
+          <view wx:if="{{!board.length}}" class="swim-meta">等待首位到达</view>
+          <template wx:if="{{!board.length && (accessNote || storageError || audioNote)}}" is="timingFeedback" data="{{accessNote: accessNote, access: access, storageError: storageError, audioNote: audioNote}}"/>
+          <block wx:for="{{board}}" wx:key="id">
+            <view class="swim-board-row {{item.rank === 1 ? 'swim-first' : ''}}">
+              <view class="swim-score-line">
+                <text class="swim-rank">{{item.rank}}名</text><text class="swim-meta">到达 #{{item.arrivalOrder}}</text>
+                <text class="swim-score {{item.score.length > 12 ? 'swim-extended-score' : ''}}">{{item.score}}</text>
+              </view>
+              <view class="swim-meta swim-gaps"><text>落后第一 <text class="{{item.leaderGap !== '—' && item.leaderGap !== '+0.00' ? 'swim-gap-leader' : ''}}">{{item.leaderGap}}</text></text><text>相邻差 <text class="{{item.adjacentGap !== '—' && item.adjacentGap !== '+0.00' ? 'swim-gap-adjacent' : ''}}">{{item.adjacentGap}}</text></text></view>
+            </view>
+            <template wx:if="{{index === 0 && (accessNote || storageError || audioNote)}}" is="timingFeedback" data="{{accessNote: accessNote, access: access, storageError: storageError, audioNote: audioNote}}"/>
+          </block>
+        </view>
+      </view>
+    </scroll-view>
+    <view wx:if="{{confirmEnd}}" class="swim-confirm" aria-label="结束本组测验？" aria-live="polite">
+      <view class="swim-actions">
+        <button class="swim-secondary" bindtap="onKeepTiming">继续计时</button>
+        <button class="swim-secondary swim-end" bindtap="onEndConfirm" disabled="{{!timingAvailable}}">确认结束本组</button>
+      </view>
+    </view>
+    <view wx:else class="swim-actions swim-run-actions">
+      <button class="swim-secondary" bindtap="onUndo" disabled="{{!arrivalCount || !timingAvailable}}">撤销上一条</button>
+      <button class="swim-secondary swim-end" bindtap="onEndPrompt" disabled="{{!timingAvailable}}">结束</button>
+    </view>
+  </block>
+
+  <block wx:elif="{{phase === 'FINISHED'}}">
+    <scroll-view class="timer-scroll swim-scroll" scroll-y>
+      <view class="swim-stack">
+        <view class="yyj-next-card swim-card">
+          <view class="swim-card-head">
+            <view>
+              <view class="swim-heading">本组成绩 · {{arrivalCount}} 人</view>
+              <view class="swim-meta">{{config.distanceMeters}}米{{config.stroke}} · {{config.poolLength}}米池</view>
+            </view>
+            <button wx:if="{{arrivalCount}}" class="swim-secondary" disabled="{{access !== 'allowed' || submitting || leaving}}" bindtap="onOpenRoster">连续配名</button>
+          </view>
+          <view wx:if="{{!results.length}}" class="swim-meta">暂无有效成绩</view>
+          <view wx:for="{{results}}" wx:key="id" class="swim-result">
+            <template is="testScoreRow" data="{{item: item, match: item.canMatch, locked: access !== 'allowed' || submitting || leaving}}"/>
+          </view>
+        </view>
+        <view wx:if="{{revoked.length}}" class="yyj-next-card swim-card">
+          <button class="swim-secondary swim-toggle" aria-expanded="{{revokedOpen}}" bindtap="onToggleRevoked">已撤销 {{revoked.length}} 条 {{revokedOpen ? '▴' : '▾'}}</button>
+          <block wx:if="{{revokedOpen}}">
+            <view wx:for="{{revoked}}" wx:key="id" class="swim-result">
+              <template is="testScoreRow" data="{{item: item, restore: true, locked: access !== 'allowed' || submitting || leaving}}"/>
+            </view>
+          </block>
+        </view>
+        <view wx:if="{{accessNote || storageError || notice}}" class="swim-feedback" aria-live="polite">
+          <text wx:if="{{accessNote}}">{{accessNote}}</text>
+          <button wx:if="{{access === 'unknown'}}" class="swim-secondary" bindtap="onVerify">重新核验</button>
+          <text wx:if="{{storageError}}" class="swim-error">{{storageError}}</text>
+          <button wx:if="{{storageError}}" class="swim-secondary" bindtap="onRetryStorage">重试保存</button>
+          <text wx:if="{{notice}}">{{notice}}</text>
+        </view>
+        <view class="swim-actions">
+          <button class="swim-secondary swim-quiet" bindtap="onShareResults" disabled="{{access !== 'allowed' || submitting || exporting || leaving}}">分享 CSV</button>
+          <button class="swim-secondary swim-quiet" bindtap="onCopyResults" disabled="{{access !== 'allowed' || submitting || exporting || leaving}}">复制成绩单</button>
+        </view>
+        <button class="swim-secondary swim-history-button" bindtap="onHistory" disabled="{{access !== 'allowed' || submitting || leaving}}">本机历史</button>
+      </view>
+    </scroll-view>
+    <view class="timer-dock swim-dock swim-submit">
+      <text wx:if="{{submitting}}" class="swim-meta" aria-live="polite">正在核验并保存已匹配成绩…</text>
+      <button wx:if="{{archiveComplete}}" class="swim-primary swim-submit-primary" data-destination="next" bindtap="onSubmit" disabled="{{access !== 'allowed' || submitting || exporting || leaving}}">测下一组</button>
+      <block wx:else>
+        <button class="swim-primary swim-submit-primary" data-destination="stay" bindtap="onSubmit" disabled="{{!hasArchiveCandidates || submitting || exporting || leaving}}">入档本组</button>
+        <view class="swim-actions">
+          <button class="swim-secondary" data-destination="next" bindtap="onSubmit" disabled="{{!hasArchiveCandidates || submitting || exporting || leaving}}">入档并测下一组</button>
+          <button class="swim-secondary" bindtap="onKeepLocal" disabled="{{!canKeepLocal || exporting || leaving}}">仅保存本机，不入档</button>
+        </view>
+      </block>
+    </view>
+  </block>
+
+  <view wx:if="{{phase !== 'FINISHED'}}" class="timer-dock swim-dock">
+    <button class="swim-primary" disabled="{{!timingAvailable}}" hover-class="swim-primary-pressed"
+      data-generation="{{generation}}" data-phase="{{phase}}" aria-label="{{primaryLabel}}"
+      catchtouchstart="onPrimaryTouchStart" catchtouchmove="onPrimaryTouchMove"
+      catchtouchend="onPrimaryTouchEnd" catchtouchcancel="onPrimaryTouchCancel">{{primaryLabel}}</button>
+  </view>
+
+  <view wx:if="{{rosterOpen}}" class="timer-overlay swim-overlay">
+    <view class="timer-dialog swim-dialog" role="dialog" aria-label="配名">
+      <view class="swim-card-head">
+        <text class="swim-heading">配名</text>
+        <button class="swim-secondary" bindtap="onCloseRoster">完成</button>
+      </view>
+      <view wx:if="{{matchFocus}}" class="swim-focus">到达 #{{matchFocus.arrivalOrder}} · <text class="swim-score">{{matchFocus.score}}</text></view>
+      <picker wx:if="{{teamOptions.length}}" range="{{teamOptions}}" value="{{rosterTeamIndex}}" disabled="{{matching}}" bindchange="onRosterTeam">
+        <view class="swim-field">分队 <text>{{teamOptions[rosterTeamIndex]}} ›</text></view>
+      </picker>
+      <view wx:if="{{rosterTeamId}}" class="swim-search">
+        <input value="{{rosterQuery}}" placeholder="姓名或运动员编号" confirm-type="search" disabled="{{matching}}" bindinput="onRosterInput" bindconfirm="onSearchRoster"/>
+        <button class="swim-secondary" disabled="{{rosterBusy || matching}}" bindtap="onSearchRoster">搜索</button>
+      </view>
+      <view wx:if="{{rosterNote || rosterBusy || matching}}" class="swim-meta" aria-live="polite">{{matching ? '正在核验运动员…' : rosterBusy ? '正在读取名单…' : rosterNote}}</view>
+      <scroll-view class="swim-dialog-scroll" scroll-y>
+        <button wx:for="{{rosterRows}}" wx:key="id" class="swim-roster-row" data-id="{{item.id}}" disabled="{{item.used || !matchFocus || matching}}" bindtap="onChooseAthlete">
+          <view class="swim-row-label">
+            <text class="swim-name">{{item.name}}</text>
+            <text class="swim-meta swim-roster-meta">{{item.team}}{{item.number ? ' · ' + item.number : ''}}</text>
+          </view>
+          <text class="swim-meta swim-roster-status {{item.used ? 'swim-roster-status-used' : matchFocus && !matching ? 'swim-roster-status-available' : ''}}">{{item.used ? '已选' : '选择'}}</text>
+        </button>
+        <button wx:if="{{rosterMore}}" class="swim-secondary" disabled="{{rosterBusy || matching}}" bindtap="onMoreRoster">加载更多</button>
+      </scroll-view>
+    </view>
+  </view>
+
+  <view wx:if="{{historyOpen}}" class="timer-overlay swim-overlay">
+    <view class="timer-dialog swim-dialog" role="dialog" aria-label="本机历史">
+      <view class="swim-card-head">
+        <text class="swim-heading">本机历史</text>
+        <button class="swim-secondary" bindtap="onCloseHistory">关闭</button>
+      </view>
+      <text wx:if="{{!archives.length}}" class="swim-meta">暂无历史记录</text>
+      <scroll-view class="swim-dialog-scroll" scroll-y scroll-into-view="{{historyResult ? 'swim-history-current' : ''}}">
+        <view wx:for="{{archives}}" wx:key="id" class="swim-result">
+          <button class="swim-roster-row" data-id="{{item.id}}" bindtap="onReadHistory">
+            <view class="swim-row-label">
+              <text class="swim-name">{{item.label}} · {{item.count}} 条</text>
+              <text class="swim-meta">{{item.when}}</text>
+            </view>
+            <text class="swim-meta">查看</text>
+          </button>
+          <button class="swim-inline swim-end" data-id="{{item.id}}" disabled="{{item.protectedArchive}}" bindtap="onRemoveHistory">删除本机副本</button>
+          <text wx:if="{{item.deleteReason}}" class="swim-history-reason swim-meta">{{item.deleteReason}}</text>
+        </view>
+        <view wx:if="{{historyResult}}" class="swim-history-detail" id="swim-history-current">
+          <text class="swim-heading">{{historyTitle}}</text>
+          <button wx:if="{{historyRetry}}" class="swim-secondary" disabled="{{exporting}}" bindtap="onResumeHistory">回原组处理入档</button>
+          <template wx:for="{{historyResult.results}}" wx:key="id" is="testScoreRow" data="{{item: item}}"/>
+          <template wx:for="{{historyResult.revoked}}" wx:key="id" is="testScoreRow" data="{{item: item}}"/>
+          <view class="swim-actions">
+            <button class="swim-secondary swim-quiet" bindtap="onShareResults" disabled="{{exporting}}">分享 CSV</button>
+            <button class="swim-secondary swim-quiet" bindtap="onCopyResults" disabled="{{exporting}}">复制成绩单</button>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <view wx:if="{{activeMode === 'session' && phase === 'IDLE' && access === 'allowed' && !v2HandoffPreview && !kickPending && !storageError && !rosterOpen && !historyOpen && !confirmEnd && !submitting && !exporting && !matching && !leaving && v2InfoVisible}}" class="timer-overlay session-v2-info-overlay" catchtouchmove="onNoop" catchtap="onCloseV2Info">
+    <view class="session-v2-info-dialog" catchtap="onNoop" role="dialog" aria-label="{{v2InfoTitle}}">
+      <view class="session-v2-info-header">
+        <text class="session-v2-info-title">{{v2InfoTitle}}</text>
+        <button class="session-v2-info-close" bindtap="onCloseV2Info" aria-label="关闭说明">关闭</button>
+      </view>
+      <view class="session-v2-info-list">
+        <view wx:for="{{v2InfoLines}}" wx:key="*this" class="session-v2-info-item">
+          <view class="session-v2-info-dot"></view>
+          <text class="session-v2-info-text">{{item}}</text>
+        </view>
+      </view>
+      <button class="session-v2-info-confirm" bindtap="onCloseV2Info">我知道了</button>
+    </view>
+  </view>
+</view>
+<drill-panel wx:if="{{activeMode === 'drill'}}" id="drillHost" class="ta-drill-host" embedded="{{true}}" hostGen="{{hostMountGen}}" bind:hostswitch="onHostModeSwitch" bind:hostback="onHostChildBack" bind:hostready="onHostDrillReady" />
+<interval-panel
+  wx:if="{{activeMode === 'interval'}}"
+  id="intervalHost"
+  class="ta-drill-host"
+  embedded="{{true}}"
+  hostGen="{{hostMountGen}}"
+  bind:hostready="onHostIntervalReady"
+  bind:hostswitch="onHostModeSwitch"
+  bind:hostback="onHostChildBack"
+/>

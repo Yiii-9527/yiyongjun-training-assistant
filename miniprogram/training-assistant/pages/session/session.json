@@ -1,0 +1,10 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "训练助手",
+  "backgroundColor": "#EEF8FF",
+  "disableScroll": true,
+  "usingComponents": {
+    "drill-panel": "../drill/drill",
+    "interval-panel": "../../interval/interval"
+  }
+}

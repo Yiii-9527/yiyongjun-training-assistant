@@ -1,0 +1,9 @@
+/* Minimal card style required by training-assistant/pages/session/session.wxss */
+.yyj-next-card {
+  margin-top: 22rpx;
+  padding: 28rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 16rpx 44rpx rgba(31, 94, 158, 0.10);
+  box-sizing: border-box;
+}

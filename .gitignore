@@ -1,0 +1,33 @@
+# Dependencies & build artifacts
+node_modules/
+miniprogram_npm/
+dist/
+build/
+.cache/
+
+# WeChat DevTools local/private configs
+project.private.config.json
+*.local.json
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.keystore
+*.jks
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*.log
+
+# Local AI / agent scratch
+.claude/
+.agents/

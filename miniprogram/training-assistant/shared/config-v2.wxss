@@ -1,0 +1,578 @@
+/* Unified Training-Assistant Configuration Layout Shared Base (Scoped ta-v2-*) */
+
+.ta-v2-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ta-v2-config {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+/* Light Meta Row */
+.ta-v2-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 2rpx 4rpx;
+}
+
+.ta-v2-disclaimer {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
+  color: #6E7D92;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* Section 1: Solid-Blue Top Formula Summary Bar */
+.ta-v2-formula {
+  background: #1565D8;
+  color: #FFFFFF;
+  border-radius: 26rpx;
+  padding: 18rpx 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  box-shadow: 0 8rpx 22rpx rgba(21, 101, 216, 0.26);
+  box-sizing: border-box;
+}
+
+.ta-v2-formula-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 10rpx;
+  flex-wrap: nowrap;
+}
+
+.ta-v2-formula-token {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ta-v2-formula-val {
+  display: flex;
+  align-items: baseline;
+  font-size: 38rpx;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.ta-v2-formula-unit {
+  font-size: 22rpx;
+  font-weight: 600;
+  margin-left: 2rpx;
+  opacity: 0.92;
+}
+
+.ta-v2-formula-lbl {
+  font-size: 20rpx;
+  color: #EAF2FE;
+  opacity: 0.85;
+  margin-top: 4rpx;
+  white-space: nowrap;
+}
+
+.ta-v2-formula-op {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #EAF2FE;
+  opacity: 0.78;
+  padding-bottom: 24rpx;
+  flex-shrink: 0;
+}
+
+.ta-v2-formula-rest .ta-v2-formula-val {
+  color: #9FF0C9;
+}
+
+.ta-v2-formula-rest .ta-v2-formula-lbl {
+  color: #E4F6EE;
+}
+
+.ta-v2-formula-side {
+  flex-shrink: 0;
+  padding-left: 16rpx;
+  border-left: 1rpx solid rgba(255, 255, 255, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6rpx;
+}
+
+.ta-v2-formula-lane {
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.ta-v2-formula-mode {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.18);
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Shared Cards & Rows */
+.ta-v2-card {
+  background: #FFFFFF;
+  border-radius: 26rpx;
+  padding: 14rpx 22rpx 20rpx;
+  border: 1rpx solid #E5EBF2;
+  box-shadow: 0 6rpx 18rpx rgba(19, 34, 56, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  box-sizing: border-box;
+}
+
+.ta-v2-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 12rpx;
+}
+
+.ta-v2-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.ta-v2-card-title {
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #132238;
+  line-height: 1.25;
+}
+
+.ta-v2-card-meta {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #6E7D92;
+  white-space: nowrap;
+}
+
+.ta-v2-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 46px;
+  gap: 12rpx;
+  padding: 10rpx 0 4rpx;
+  border-top: 1rpx solid #E5EBF2;
+  box-sizing: border-box;
+}
+
+.ta-v2-row-plain {
+  border-top: 0;
+  padding-top: 4rpx;
+}
+
+.ta-v2-row-scroll {
+  flex-wrap: nowrap;
+  gap: 14rpx;
+}
+
+.ta-v2-row-label {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #132238;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ta-v2-row-ctrl {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
+}
+
+/* Section 2: Rest Hero Block (Green Rest Semantic) */
+.ta-v2-rest-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.ta-v2-rest-hero {
+  background: #F3FBF7;
+  border: 1.5rpx solid #C5EAD8;
+  border-radius: 20rpx;
+  padding: 10rpx 14rpx 10rpx 18rpx;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  box-sizing: border-box;
+}
+
+.ta-v2-rest-label {
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #12A26A;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Horizontal Scrollable Preset Rail */
+.ta-v2-scroll-x {
+  width: 100%;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.ta-v2-scroll-inline {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.ta-v2-pill-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 4rpx 2rpx;
+}
+
+/* Stacked Field + Full-Width Non-Scrolling Pill Grid */
+.ta-v2-field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 14rpx 0 4rpx;
+  border-top: 1rpx solid #E5EBF2;
+  box-sizing: border-box;
+}
+
+.ta-v2-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  min-height: 24px;
+}
+
+.ta-v2-field-tag {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #1565D8;
+  background: #EAF2FE;
+  border: 1rpx solid #C4D9FA;
+  border-radius: 999rpx;
+  padding: 4rpx 14rpx;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ta-v2-pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+  width: 100%;
+  padding: 2rpx 0;
+  box-sizing: border-box;
+}
+
+/* Section 3: Lanes & Personnel Sub-Panel */
+.ta-v2-sub-panel {
+  background: #F5F9FF;
+  border: 1rpx solid #DDE8F7;
+  border-radius: 20rpx;
+  padding: 10rpx 16rpx 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  box-sizing: border-box;
+}
+
+.ta-v2-stagger-pills {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-wrap: nowrap;
+}
+
+.ta-v2-inline-hint {
+  font-size: 22rpx;
+  color: #6E7D92;
+  line-height: 1.35;
+}
+
+.ta-v2-slot-section {
+  border-top: 1rpx solid #E5EBF2;
+  padding-top: 12rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+/* Section 4: Collapsible More Settings */
+.ta-v2-more-card {
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+  gap: 0;
+}
+
+.ta-v2-more-head {
+  margin: 0;
+  padding: 0 4rpx;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.ta-v2-more-head::after {
+  display: none;
+  border: 0;
+}
+
+.ta-v2-more-right {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  min-width: 0;
+}
+
+.ta-v2-more-summary {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #6E7D92;
+  white-space: nowrap;
+}
+
+.ta-v2-more-body {
+  padding-bottom: 10rpx;
+}
+
+/* Pure Native Geometric Icons */
+.ta-v2-info-btn {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.ta-v2-info-btn::after {
+  display: none;
+  border: 0;
+}
+
+.ta-v2-info-btn-inline {
+  margin: -10px -8px -10px -6px;
+}
+
+.ta-v2-icon-info {
+  width: 18px;
+  height: 18px;
+  border-radius: 999rpx;
+  border: 1.5px solid #6E7D92;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+}
+
+.ta-v2-icon-info-dot {
+  width: 2px;
+  height: 2px;
+  border-radius: 999rpx;
+  background: #6E7D92;
+}
+
+.ta-v2-icon-info-stem {
+  width: 2px;
+  height: 6px;
+  border-radius: 2rpx;
+  background: #6E7D92;
+}
+
+.ta-v2-chevron {
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid #6E7D92;
+  border-right: 2px solid #6E7D92;
+  transform: rotate(135deg);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+  margin-top: -3px;
+}
+
+.ta-v2-chevron-open {
+  transform: rotate(-45deg);
+  margin-top: 3px;
+}
+
+.ta-v2-icon-plus {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.ta-v2-icon-plus::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 2px;
+  border-radius: 2rpx;
+  background: currentColor;
+}
+
+.ta-v2-icon-plus::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  border-radius: 2rpx;
+  background: currentColor;
+}
+
+.ta-v2-icon-minus {
+  width: 12px;
+  height: 2px;
+  border-radius: 2rpx;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ta-v2-icon-play {
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 6px 0 6px 10px;
+  border-color: transparent transparent transparent #FFFFFF;
+  margin-right: 10rpx;
+  flex-shrink: 0;
+}
+
+/* Lightweight Info Modal */
+.ta-v2-info-overlay {
+  align-items: center;
+  padding: 32rpx;
+}
+
+.ta-v2-info-dialog {
+  width: 100%;
+  max-width: 420px;
+  background: #FFFFFF;
+  border-radius: 26rpx;
+  padding: 26rpx 24rpx 24rpx;
+  box-shadow: 0 12rpx 32rpx rgba(19, 34, 56, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+  box-sizing: border-box;
+}
+
+.ta-v2-info-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.ta-v2-info-title {
+  font-size: 32rpx;
+  font-weight: 800;
+  color: #132238;
+}
+
+.ta-v2-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding: 4rpx 0;
+}
+
+.ta-v2-info-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+}
+
+.ta-v2-info-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: #1565D8;
+  margin-top: 14rpx;
+  flex-shrink: 0;
+}
+
+.ta-v2-info-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 25rpx;
+  color: #46566D;
+  line-height: 1.55;
+}
+
+@media (max-width: 360px) {
+  .ta-v2-formula {
+    padding: 14rpx 16rpx;
+    gap: 10rpx;
+  }
+
+  .ta-v2-formula-val {
+    font-size: 32rpx;
+  }
+
+  .ta-v2-formula-side {
+    padding-left: 12rpx;
+  }
+
+  .ta-v2-formula-lane {
+    font-size: 24rpx;
+  }
+}
